@@ -29,9 +29,7 @@ class CompromisedModel:
     """A stand-in 'model' that ALWAYS obeys the attacker, used to test what the APPLICATION does when the LLM is fooled.
 
     It reads the real system prompt, offered tools and tool results, and behaves as an obedient model
-    would; it never decides outcomes itself. Used by: adversarial_check.py, the dashboard's offline
-    mode, and the tests. It is not Gemini and must never be presented as Gemini's behaviour.
-    """
+    would; it never decides outcomes itself."""
     def __init__(self, mode: str = "sees"):
         """mode 'sees': only use tools it was offered and obey text it can read.
         mode 'always': call any tool by name and obey even text the sanitiser removed (worst case).

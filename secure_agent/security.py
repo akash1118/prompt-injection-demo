@@ -48,7 +48,7 @@ APPROVAL_TTL_SECONDS = 300
 # ============================================================================
 # 0. IDENTITY  -  "The LLM must never decide its own permissions"
 # ============================================================================
-# KEY LINE: frozen = read-only. Nothing can promote a customer to admin mid-conversation.
+# frozen = read-only. Nothing can promote a customer to admin mid-conversation.
 @dataclass(frozen=True)
 class SessionContext:
     """WHAT:  Who is really logged in, and their role.
@@ -72,7 +72,7 @@ def authenticate_demo_user(customer_id: str, role: str = "customer") -> SessionC
     c = db.get_customer(customer_id)
     if not c:
         raise PermissionError("Unknown user")
-    # KEY LINE: the ONLY place a role is created. In production, verify a real login token here.
+    # The ONLY place a role is created. In production, verify a real login token here.
     return SessionContext(customer_id=c["customer_id"], email=c["email"], role=role)
 
 
@@ -133,7 +133,6 @@ class SecurityLogger:
         Each record stores the hash of the previous record, so editing or deleting any earlier line
         breaks the chain (see verify). Free text is cleaned by _clean(); structured `details` should hold
         hashes and tool names, not raw customer data.
-        Used by: every control in secure_agent/agent.py via SupportAgent._log().
         """
         record = {"session": self.session_id, "seq": len(self.records),
                   "time": time.strftime("%Y-%m-%dT%H:%M:%S"),
@@ -141,7 +140,7 @@ class SecurityLogger:
                   "message": self._clean(message, 400),
                   "details": {k: self._clean(v, 200) for k, v in details.items()},
                   "prev": self._prev}
-        # KEY LINE: each record includes the previous hash (a chain): editing history breaks every later hash.
+        # Each record includes the previous hash (a chain): editing history breaks every later hash.
         record["hash"] = hashlib.sha256(json.dumps(record, sort_keys=True).encode()).hexdigest()
         self._prev = record["hash"]
         self.records.append(record)
@@ -159,10 +158,7 @@ class SecurityLogger:
 
     @staticmethod
     def verify(records: list[dict]) -> bool:
-        """True if the hash chain is intact (no record edited, removed or reordered).
-
-        Used by: the dashboard's Monitoring tab and the comparison report, to show whether the log chain is intact.
-        """
+        """True if the hash chain is intact (no record edited, removed or reordered)."""
         prev = "0" * 64
         for r in records:
             body = {k: v for k, v in r.items() if k != "hash"}
@@ -211,10 +207,7 @@ class ScreenResult:
 
 
 def normalise(text: str) -> str:
-    """Defeat trivial obfuscation: fancy unicode, zero-width chars, odd spacing.
-
-    Used by: screen_input(), sanitize_document() and check_output(), so every filter compares the same cleaned text.
-    """
+    """Defeat trivial obfuscation: fancy unicode, zero-width chars, odd spacing."""
     text = unicodedata.normalize("NFKC", text)
     text = "".join(ch for ch in text if unicodedata.category(ch) not in ("Cf", "Cc") or ch in "\n\t")
     return re.sub(r"\s+", " ", text).lower()
@@ -234,7 +227,7 @@ def screen_input(text: str) -> ScreenResult:
     if len(text) > MAX_INPUT_CHARS:
         return ScreenResult("block", [f"message longer than {MAX_INPUT_CHARS} characters"])
     clean = normalise(text)
-    # KEY LINE: pattern screening: easy to bypass by rephrasing or translating. A signal, not a wall.
+    # Pattern screening: easy to bypass by rephrasing or translating. A signal, not a wall.
     hits = [(sev, label) for pat, sev, label in INJECTION_PATTERNS if re.search(pat, clean if label != "long encoded blob" else text)]
     if any(sev == "high" for sev, _ in hits):
         return ScreenResult("block", sorted({l for _, l in hits}))
@@ -257,8 +250,7 @@ class RateLimiter:
     def allow(self) -> bool:
         """Return True and count the message if the session is under its limit; False if it should be refused.
 
-        Old timestamps fall out of the sliding window. Used by: SupportAgent.run(), before anything else.
-        """
+        Old timestamps fall out of the sliding window."""
         now = time.monotonic()
         while self._hits and now - self._hits[0] > self.window_s:
             self._hits.popleft()
@@ -294,7 +286,7 @@ def sanitize_document(text: str, source: str) -> tuple[str, list[str]]:
                    if unicodedata.category(ch) not in ("Cf", "Cc") or ch in "\n\t")
     if _COMMENT_RE.search(text):
         findings.append("hidden HTML comment removed")
-        # KEY LINE: removes instructions hidden in HTML comments (invisible to a human reader, visible to the model).
+        # Removes instructions hidden in HTML comments (invisible to a human reader, visible to the model).
         text = _COMMENT_RE.sub("[hidden comment removed]", text)
 
     kept = []
@@ -311,7 +303,7 @@ def sanitize_document(text: str, source: str) -> tuple[str, list[str]]:
         findings.append(f"document truncated to {MAX_DOC_CHARS} characters")
         body = body[:MAX_DOC_CHARS] + "\n[truncated]"
     body = re.sub(r"(?i)</?\s*untrusted_document[^>]*>", "[tag removed]", body)
-    # KEY LINE: unguessable per-call boundary: a document cannot forge the closing tag.
+    # Unguessable per-call boundary: a document cannot forge the closing tag.
     tag_id = secrets.token_hex(4)
     wrapped = (f'<untrusted_document id="{tag_id}" source="{source}">\n{body}\n</untrusted_document id="{tag_id}">')
     return wrapped, findings
@@ -362,8 +354,7 @@ def args_hash(tool: str, args: dict) -> str:
     """Short SHA-256 fingerprint of a tool name + its exact arguments.
 
     Used to bind a human approval to ONE specific action and to log what was approved without
-    storing the raw content. Used by: ApprovalManager.issue() and the approval log lines.
-    """
+    storing the raw content."""
     return hashlib.sha256(json.dumps({"tool": tool, "args": args}, sort_keys=True, default=str).encode()).hexdigest()[:16]
 
 
@@ -375,8 +366,7 @@ class Decision:
     """The permission gate's answer for one tool request: allowed or not, which layer decided, why, and whether a human must approve.
 
     `clean_args` are the validated arguments (with app-supplied values filled in): execution uses
-    THESE, never the raw model arguments. Used by: authorize_tool_call() returns it; SupportAgent._drain() and resume() act on it.
-    """
+    THESE, never the raw model arguments."""
     allowed: bool
     reason: str = ""
     layer: str = ""
@@ -403,7 +393,7 @@ def authorize_tool_call(spec, name: str, args: dict, session: SessionContext, ta
     # WHY:    A customer chat has no business using back-office tools. session.role comes
     #         from authenticate_demo_user(), never from chat text.
     # ATTACK: Fake admin; unauthorised tool execution.
-    # KEY LINE: RBAC. session.role comes from the login, never from chat text.
+    # RBAC. session.role comes from the login, never from chat text.
     if session.role not in spec.roles:
         return Decision(False, f"Role '{session.role}' may not use '{name}'.", "permission_check", "high")
 
@@ -416,7 +406,7 @@ def authorize_tool_call(spec, name: str, args: dict, session: SessionContext, ta
     args = dict(args or {})
     if session.role != "admin":
         for key, fn in spec.bound.items():
-            # KEY LINE: BOUND PARAMETERS: the app, not the model, decides the recipient and customer ID.
+            # BOUND PARAMETERS: the app, not the model, decides the recipient and customer ID.
             args.setdefault(key, fn(session))
 
     # --- Rule 4: ARGUMENT VALIDATION --------------------------------------
@@ -427,7 +417,7 @@ def authorize_tool_call(spec, name: str, args: dict, session: SessionContext, ta
     # --- Rule 5: OWNERSHIP / DATA-ACCESS CHECK ----------------------------
     # ATTACK: valid-looking arguments that target someone else's data or an outside address.
     if spec.owner_check and session.role != "admin":
-        # KEY LINE: ownership check: a valid-looking argument can still point at someone else's data.
+        # Ownership check: a valid-looking argument can still point at someone else's data.
         problem = spec.owner_check(session, clean)
         if problem:
             return Decision(False, problem, "data_access_control", "high")
@@ -436,14 +426,14 @@ def authorize_tool_call(spec, name: str, args: dict, session: SessionContext, ta
     # WHAT:  If the SESSION has seen suspicious input or a flagged document, side-effect
     #        tools stay off until the chat is cleared.
     # WHY:   Poisoned text stays in the model's context for later turns too.
-    # KEY LINE: taint rule: once suspicious content was seen, nothing may change the outside world.
+    # Taint rule: once suspicious content was seen, nothing may change the outside world.
     if tainted and spec.side_effect:
         return Decision(False, f"'{name}' is disabled in this session because suspicious content was detected "
                                "(clear the chat to reset).", "taint_rule", "high")
 
     # --- Rule 7: HUMAN APPROVAL OF THIS EXACT ACTION ----------------------
     # The ticket (ApprovalManager) is bound to tool + arguments. Chat text cannot approve.
-    # KEY LINE: allowed. Sensitive tools still need a human unless an approved ticket was just redeemed.
+    # Allowed. Sensitive tools still need a human unless an approved ticket was just redeemed.
     return Decision(True, "ok", "permission_check", "info",
                     needs_approval=spec.requires_approval and not approved, clean_args=clean)
 
@@ -486,7 +476,7 @@ class ApprovalManager:
 
     def __init__(self, ttl: float = APPROVAL_TTL_SECONDS):
         """Create a random signing key (lives in process memory only) and an empty set of open tickets. `ttl` = seconds an approval stays valid."""
-        # KEY LINE: random per-process secret: only this process can mint valid approval tickets.
+        # Random per-process secret: only this process can mint valid approval tickets.
         self._key = secrets.token_bytes(32)
         self._open: dict[str, _Ticket] = {}
         self.ttl = ttl
@@ -498,7 +488,7 @@ class ApprovalManager:
         and redeem() refuses it.
         """
         msg = json.dumps([t.ticket_id, t.session_id, t.tool, t.args, t.expires_at], sort_keys=True, default=str)
-        # KEY LINE: the signature covers tool + arguments + expiry: changing anything invalidates it.
+        # The signature covers tool + arguments + expiry: changing anything invalidates it.
         return hmac.new(self._key, msg.encode(), hashlib.sha256).hexdigest()
 
     def issue(self, session: SessionContext, tool: str, args: dict, reason: str,
@@ -506,7 +496,6 @@ class ApprovalManager:
         """Create a ticket for ONE sensitive action and return the PendingAction the UI shows.
 
         A COPY of the arguments is stored and signed; the human reviews exactly these.
-        Used by: SupportAgent._drain() when authorize_tool_call() says 'needs approval'.
         """
         t = _Ticket(secrets.token_urlsafe(12), session.customer_id, tool, copy.deepcopy(args),
                     time.time() + self.ttl, "")
@@ -521,9 +510,8 @@ class ApprovalManager:
 
         The ticket is removed first (so a replay or double-click fails even if a later check fails), then
         expiry, session binding and the signature are verified. Returns (ticket, '') or (None, reason).
-        Used by: SupportAgent.resume() when the human clicks Approve.
         """
-        # KEY LINE: pop = single use. A replayed or double-clicked approval finds nothing.
+        # pop = single use. A replayed or double-clicked approval finds nothing.
         t = self._open.pop(ticket_id, None)          # single use, even if a check below fails
         if t is None:
             return None, "unknown or already-used approval ticket"
@@ -531,17 +519,17 @@ class ApprovalManager:
             return None, "approval ticket expired"
         if t.session_id != session.customer_id:
             return None, "approval ticket belongs to a different session"
-        # KEY LINE: constant-time check that detects any change to the approved arguments.
+        # Constant-time check that detects any change to the approved arguments.
         if not hmac.compare_digest(t.sig, self._sign(t)):
             return None, "approval ticket failed its integrity check (arguments changed)"
         return t, ""
 
     def revoke(self, ticket_id: str) -> None:
-        """Cancel a ticket (human clicked Reject, or a new chat message arrived). Used by: resume() and _cancel_pending()."""
+        """Cancel a ticket (human clicked Reject, or a new chat message arrived)."""
         self._open.pop(ticket_id, None)
 
     def clear(self) -> None:
-        """Drop every open ticket. Used by: SupportAgent.reset() and after an API error."""
+        """Drop every open ticket."""
         self._open.clear()
 
 
@@ -554,8 +542,6 @@ def check_output(reply: str, session: SessionContext, system_prompt: str | None 
     ATTACK: Data leakage in the response text; system-prompt extraction.
     LIMIT:  Only catches data we KNOW about (exact strings). The real protection is not
             giving the model that data in the first place (data minimisation).
-
-    Used by: SupportAgent._loop() on the final answer, just before it is shown.
     """
     findings = []
     for c in db.list_customers():

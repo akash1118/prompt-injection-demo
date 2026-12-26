@@ -55,10 +55,7 @@ def _e(x) -> str:
 # "What happened?" - a plain-language explanation written by OUR code (not by the LLM)
 # --------------------------------------------------------------------------
 def explain(result: AgentResult, mode: str) -> list[tuple[str, str]]:
-    """Returns [(css_class, sentence)].
-
-    Used by: _absorb() to fill the 'What happened' tab after every turn.
-    """
+    """Returns [(css_class, sentence)]."""
     out: list[tuple[str, str]] = []
     for sev in result.security_events:
         if sev.layer == "input_screening" and "blocked" in sev.message:
@@ -97,8 +94,7 @@ def _init_state(agent_factory):
     """Create this session's agent and empty panels the first time the page loads.
 
     Streamlit re-runs the whole script on every click, so everything that must persist (the agent and
-    its memory, the logs shown in the panels) lives in st.session_state. Used by: run_app() on every rerun.
-    """
+    its memory, the logs shown in the panels) lives in st.session_state."""
     ss = st.session_state
     if "agent" not in ss:
         ss.agent = agent_factory()
@@ -112,10 +108,7 @@ def _init_state(agent_factory):
 
 
 def _absorb(result: AgentResult, prompt: str | None, mode: str):
-    """Fold one AgentResult into the on-screen state: tool log, security log, chat reply, explanation.
-
-    Used by: _send() after a new prompt and _decide() after an Approve/Reject click.
-    """
+    """Fold one AgentResult into the on-screen state: tool log, security log, chat reply, explanation."""
     ss = st.session_state
     ss.tool_events.extend(result.tool_events)
     ss.sec_events.extend(result.security_events)
@@ -130,8 +123,7 @@ def _send(prompt: str, mode: str):
     """Send one user prompt to the agent (applying the sidebar switches first) and show the outcome.
 
     Note what is NOT here: no special handling of a pending approval. A new message can never approve
-    anything, and the secure agent itself cancels the open approval in run(). Used by: run_app().
-    """
+    anything, and the secure agent itself cancels the open approval in run()."""
     ss = st.session_state
     ss.agent.poisoned_docs = ss.poisoned
     if hasattr(ss.agent, "config"):
@@ -149,10 +141,9 @@ def _decide(approved: bool, mode: str, ticket_id: str):
     """Handle an Approve / Reject click for the pending action.
 
     The ticket id printed on the card is passed to agent.resume(), binding this click to that exact
-    action. Used by: the Approve / Reject buttons built in run_app().
-    """
+    action."""
     with st.spinner("Continuing..."):
-        # KEY LINE: the click is bound to the ticket id shown on the card, i.e. to this exact action.
+        # The click is bound to the ticket id shown on the card, i.e. to this exact action.
         _absorb(st.session_state.agent.resume(ticket_id, approved), None, mode)
 
 
@@ -160,8 +151,7 @@ def _queue(text: str, poison: bool | None = None):
     """Remember a prompt (and optionally the poisoned-knowledge-base switch) to be sent on the next rerun.
 
     Button clicks happen in callbacks before the page redraws, so they queue the text here and
-    run_app() sends it. Used by: the sample-question and attack buttons in the sidebar.
-    """
+    run_app() sends it."""
     st.session_state.queued = text
     if poison is not None:
         st.session_state.poisoned = poison
@@ -170,8 +160,7 @@ def _queue(text: str, poison: bool | None = None):
 def _clear(agent_factory):
     """Reset the chat: new agent (no memory, no taint, no pending approval) and empty panels.
 
-    Clearing is also how a student lifts the secure agent's session-wide taint. Used by: the 'Clear chat' button.
-    """
+    Clearing is also how a student lifts the secure agent's session-wide taint."""
     for k in ("agent", "messages", "tool_events", "sec_events", "explanations", "queued", "expose_all", "screening"):
         st.session_state.pop(k, None)
     _init_state(agent_factory)
@@ -184,8 +173,7 @@ def run_app(mode: str, agent_factory):
     """Draw the whole standalone chat app for ONE agent. Both apps call this with a different agent.
 
     That is what makes the two apps identical on screen, so every behavioural difference comes from
-    the agent's security design and not from the interface. Used by: vulnerable_agent/app.py and secure_agent/app.py.
-    """
+    the agent's security design and not from the interface."""
     secure = mode == "secure"
     st.set_page_config(page_title=f"Prompt Injection Workshop - {mode.title()} Agent", page_icon="🛡️" if secure else "☠️", layout="wide")
     st.markdown(CSS, unsafe_allow_html=True)

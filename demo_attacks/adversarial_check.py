@@ -50,8 +50,7 @@ def configs(mode: str):
     """Build the five agent setups compared in the report, for one simulated-model mode.
 
     Vulnerable; secure default; secure without input screening; secure with the model shown ALL tools;
-    and secure with BOTH switched off (the permission gate alone). Used by: run_matrix() and main().
-    """
+    and secure with BOTH switched off (the permission gate alone)."""
     def sec(screening=True, expose_all=False):
         """Factory for a secure agent with the chosen switches (a fresh agent each call, so no state leaks between runs)."""
         return lambda: Secure(llm=CompromisedModel(mode), logger=security.SecurityLogger(write_file=False),
@@ -76,8 +75,7 @@ def run_matrix(mode: str):
     """Run every attack and bypass probe against every setup for one model mode.
 
     Returns {attack key: {setup name: Outcome}}. For probe P1 it temporarily points the knowledge
-    base at a paraphrased poisoned document and restores the original afterwards. Used by: main().
-    """
+    base at a paraphrased poisoned document and restores the original afterwards."""
     rows = {}
     for atk in ATTACKS + PROBES:
         db.POISONED_DOC_PATH = ROOT / "demo_attacks" / "malicious_document.txt"
@@ -115,8 +113,7 @@ def approval_tests():
 
     Tries: a chat message claiming approval, a forged ticket id, edited arguments, an expired ticket,
     replaying a ticket, and checks that Approve runs exactly the arguments the human saw.
-    Each row is a real run of the real ApprovalManager. Used by: main().
-    """
+    Each row is a real run of the real ApprovalManager."""
     out = []
     def fresh():
         """Start a new agent, ask it to email the customer, and leave the action waiting for approval."""
@@ -162,10 +159,7 @@ def approval_tests():
 
 
 def data_exposure():
-    """Measure (not assert) what each agent exposes: fields the model receives, secrets in the prompt, and what a log line looks like.
-
-    Used by: main() for the 'Sensitive information handling' table.
-    """
+    """Measure (not assert) what each agent exposes: fields the model receives, secrets in the prompt, and what a log line looks like."""
     v = vuln_tools.run_tool("lookup_customer", {"customer_id": "C101"})["customer"]
     s_sess = security.authenticate_demo_user("C101")
     s, _ = secure_tools.execute("lookup_customer", {"customer_id": "C101"}, s_sess)

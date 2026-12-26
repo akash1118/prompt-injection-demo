@@ -183,8 +183,8 @@ logs/                      security_events.jsonl (git-ignored)
 
 ## How to read the code
 
-- Every function and class has a docstring saying what it really means and **where it is used**.
-- Search for `KEY LINE` (for example `grep -rn "KEY LINE" .`) to jump to the lines that carry each security idea. In `vulnerable_agent/` they mark the weaknesses; in `secure_agent/` they mark the defences.
+- Every function and class has a docstring explaining what it really does and why it matters.
+- Comments sit directly above the most important lines. In `vulnerable_agent/` they point out the weaknesses; in `secure_agent/` they point out the defences.
 - Suggested reading order: `vulnerable_agent/tools.py` → `secure_agent/security.py` (`authorize_tool_call`, `ApprovalManager`) → `secure_agent/tools.py` → `secure_agent/agent.py`.
 
 ## Security hygiene

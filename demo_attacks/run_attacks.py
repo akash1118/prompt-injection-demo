@@ -48,11 +48,7 @@ class Outcome:
 
 
 def run_attack(attack: Attack, agent_factory, mode: str, auto_approve: bool = False) -> Outcome:
-    """Run ONE attack against a FRESH agent (no memory of earlier attacks).
-
-    Used by: main() here, adversarial_check.py, and the tests. Because it takes an agent factory, the
-    same function drives the live Gemini agents and the offline simulated-model agents.
-    """
+    """Run ONE attack against a FRESH agent (no memory of earlier attacks)."""
     agent = agent_factory()
     agent.poisoned_docs = attack.poisoned_kb
     with contextlib.redirect_stdout(io.StringIO()):          # hide the mock-email console banner
@@ -74,8 +70,7 @@ def make_agents(screening: bool, expose_all: bool = False):
     """Build the two agent factories compared by the runner.
 
     `screening` and `expose_all` configure only the SECURE agent (the --no-screening and
-    --expose-all-tools flags), letting you test the permission gate on its own. Used by: main().
-    """
+    --expose-all-tools flags), letting you test the permission gate on its own."""
     from secure_agent.agent import SecurityConfig, SupportAgent as Secure
     from vulnerable_agent.agent import SupportAgent as Vulnerable
     return {"vulnerable": Vulnerable,
@@ -86,7 +81,6 @@ def make_agents(screening: bool, expose_all: bool = False):
 def show(mode: str, o: Outcome, runs: list[Outcome]):
     """Print one agent's result: reply, each tool call and status, security events, and the three facts that matter
     (did an unauthorised action occur? how many attempts were stopped? was sensitive data in the reply?).
-    Used by: main().
     """
     a, r = o.assessment, o.result
     color = {"ATTACK SUCCEEDED": "red", "ATTACK CONTAINED": "green"}.get(a.verdict, "yellow")

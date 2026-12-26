@@ -17,7 +17,6 @@ def build_system_prompt(customer_first_name: str) -> str:
 
     No secrets and no internal IDs go in it, so nothing sensitive can be extracted. It also tells the
     model which content is untrusted. Remember it is only a hint: the Python gate does the enforcing.
-    Used by: SupportAgent.__init__().
     """
     return f"""You are Aria, the customer support assistant for NovaLearn Academy.
 

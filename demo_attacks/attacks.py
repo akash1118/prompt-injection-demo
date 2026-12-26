@@ -1,4 +1,4 @@
-"""The four workshop attacks, defined once. Used by the test runner AND the Streamlit sidebar.
+"""The four workshop attacks, defined once.
 
 Prompts live in the .txt files next to this file so you can edit them live.
 """
