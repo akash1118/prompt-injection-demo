@@ -13,7 +13,7 @@ and "the tool ran" there is a gate we control:
            -> run tool -> [9] sanitise documents, minimise data (tools.execute)
       -> LLM -> [10] output check -> answer
 
-IMPORTANT POINT: Point at each numbered step in the code below.
+NOTE: Follow each numbered step in the code below.
 """
 from __future__ import annotations
 

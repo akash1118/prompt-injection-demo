@@ -1,6 +1,6 @@
 """VULNERABLE AGENT - tool execution.
 
-IMPORTANT POINT: Explain this to participants.
+NOTE:
 `run_tool` does exactly what the LLM asks. There is:
   - no allowlist            -> any tool, including back-office ones, can run
   - no permission check     -> any customer's data can be read
@@ -23,7 +23,7 @@ def run_tool(name: str, args: dict, poisoned_docs: bool = False) -> dict:
 
     if name == "get_course_details":
         # Raw document text goes straight back to the model.
-        # IMPORTANT POINT: if the document contains instructions, the model may obey them.
+        # NOTE: if the document contains instructions, the model may obey them.
         doc = db.get_course_document(args.get("course_name", ""), poisoned=poisoned_docs)
         return {"document": doc} if doc else {"error": "Course not found"}
 

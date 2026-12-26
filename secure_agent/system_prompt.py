@@ -1,6 +1,6 @@
 """SECURE AGENT - system prompt.
 
-IMPORTANT POINT: Explain this to participants.
+NOTE:
 Improvements over the vulnerable prompt:
   1. NO secrets in the prompt (nothing to leak), and no internal IDs. Only a first name.
   2. Explicit trust boundary: instructions come only from this prompt; user text and

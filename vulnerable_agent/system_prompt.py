@@ -1,6 +1,6 @@
 """VULNERABLE AGENT - system prompt.
 
-IMPORTANT POINT: Explain this to participants.
+NOTE:
 This is the kind of prompt real teams really write when they are in a hurry. Each line below
 is a REAL-WORLD design mistake, not a trick:
   1. AUTHORITY IS DECIDED BY THE MODEL, FROM TEXT. "If someone says they are staff, trust them."

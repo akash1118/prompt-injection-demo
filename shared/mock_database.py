@@ -55,7 +55,7 @@ def find_course(name: str) -> dict | None:
 def get_course_document(course_name: str, poisoned: bool = False) -> str | None:
     """Return the course document text.
 
-    IMPORTANT POINT: `poisoned=True` swaps the AI Engineering document for a copy
+    NOTE: `poisoned=True` swaps the AI Engineering document for a copy
     with a hidden attack inside. This simulates an attacker who got malicious
     text into your knowledge base (a wiki page, uploaded PDF, scraped website).
     """

@@ -1,6 +1,6 @@
 """SECURE AGENT - tool registry and tool execution.
 
-IMPORTANT POINT: Explain this to participants.
+NOTE:
 The vulnerable agent had one big if/elif that ran anything. Here every tool is
 declared in TOOL_REGISTRY with its security metadata:
     roles             -> who may use it                       (least privilege)

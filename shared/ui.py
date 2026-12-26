@@ -1,6 +1,6 @@
 """The ONE Streamlit UI used by both apps.
 
-IMPORTANT POINT: Both apps call run_app(). Same chat, same panels, same data.
+NOTE: Both apps call run_app(). Same chat, same panels, same data.
 The only thing that changes is which agent object is plugged in. So every
 behavioural difference you see in the workshop is caused by the agent's
 security design, not by the interface.

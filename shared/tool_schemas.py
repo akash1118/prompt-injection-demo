@@ -1,6 +1,6 @@
 """The tool list that BOTH agents expose to Gemini.
 
-IMPORTANT POINT: Same tools, same descriptions, same model => identical business
+NOTE: Same tools, same descriptions, same model => identical business
 functionality. What differs is what the *application* does when the model
 asks to use one of them (see vulnerable_agent/tools.py vs secure_agent/tools.py).
 """

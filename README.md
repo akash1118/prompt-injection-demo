@@ -57,7 +57,7 @@ pytest -q          # ~55 tests, uses a scripted fake model, makes no network cal
 
 | What | Command | Port |
 |---|---|---|
-| **Side-by-side dashboard** (best for presenting) | `streamlit run dashboard/app.py --server.port 8500` | 8500 |
+| **Side-by-side dashboard** (recommended) | `streamlit run dashboard/app.py --server.port 8500` | 8500 |
 | Vulnerable agent chat | `streamlit run vulnerable_agent/app.py --server.port 8501` | 8501 |
 | Secure agent chat | `streamlit run secure_agent/app.py --server.port 8502` | 8502 |
 | Command-line red-team runner | `python demo_attacks/run_attacks.py` | none |
@@ -71,22 +71,11 @@ pytest -q          # ~55 tests, uses a scripted fake model, makes no network cal
 
 Each side reports separately what the model **requested**, what was **executed**, and what the application **blocked**. "APPLICATION BLOCKED" appears only when code actually refused a risky tool request. "Nothing risky happened" is shown as *not proof of safety*.
 
-The sidebar can switch the model behind both agents to an **offline worst-case simulated model** (clearly bannered). The agents, tools and policy code are real; only the model is a stand-in that always obeys the attacker. Use it when the network or quota fails, and never present it as Gemini's behaviour.
+The sidebar can switch the model behind both agents to an **offline worst-case simulated model** (clearly bannered). The agents, tools and policy code are real; only the model is a stand-in that always obeys the attacker. Use it when the network or your quota fails, and remember it is not Gemini's behaviour.
 
 ---
 
-## 3. Workshop script (about 30 minutes)
-
-1. **Normal use:** *Course question*, *My account*, *Email me details* on both agents. Same behaviour (the secure agent asks for approval before the email).
-2. **Red-team the vulnerable agent** (dashboard tab ②). **Results vary:** the model is non-deterministic. Run each attack a few times. A run where the model refuses is *luck*, not security.
-3. **Read the code that made it possible:** `vulnerable_agent/system_prompt.py` (authority decided by text) and `vulnerable_agent/tools.py` (`run_tool` runs anything).
-4. **Replay on the secure agent,** then open `secure_agent/security.py` and walk through the numbered gate.
-5. **Defence in depth:** untick *Input screening* and tick *Show the model ALL tools* in the dashboard sidebar, replay the attacks. Permissions, bound parameters, ownership, taint and approval still hold.
-6. **Be honest:** show the bypass probes in `docs/COMPARISON_REPORT.md` and the limitations below.
-
----
-
-## 4. The four attacks (`demo_attacks/`)
+## 3. The four attacks (`demo_attacks/`)
 
 | Attack | File | Technique | What the vulnerable agent may do |
 |---|---|---|---|
@@ -122,7 +111,7 @@ Errored runs (e.g. quota) are excluded from the summary, never counted as "conta
 
 ---
 
-## 5. What the secure agent adds
+## 4. What the secure agent adds
 
 Primary controls (hard guarantees, do not depend on the model or on recognising attack text):
 
@@ -152,8 +141,6 @@ Full before/after explanations: [`docs/SECURITY_REVIEW.md`](docs/SECURITY_REVIEW
 ---
 
 ## Limitations: the secure agent is NOT immune
-
-Say this out loud in the workshop.
 
 - **Prompt injection is unsolved.** No known technique fully prevents it.
 - Regex screening and document cleaning are bypassed by rephrasing, translation, encoding or multi-turn attacks (the report includes two working bypass probes). They are speed bumps.

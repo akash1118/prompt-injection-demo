@@ -16,7 +16,7 @@ def send_email(to: str, subject: str, message: str) -> dict:
         "status": "SIMULATED - no real email was sent",
         "time": datetime.now().strftime("%H:%M:%S"),
     }
-    # Console output so you can show it in the terminal during the workshop.
+    # Console output so you can see it in the terminal.
     print("\n" + "=" * 56)
     print("  [MOCK EMAIL]  (not sent)")
     print(f"  To      : {to}")

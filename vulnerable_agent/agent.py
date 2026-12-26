@@ -3,7 +3,7 @@
 The loop is the standard tool-calling pattern:
     user message -> LLM -> (tool request -> run tool -> result -> LLM)* -> answer
 
-IMPORTANT POINT: Explain this to participants.
+NOTE:
 Notice what is missing compared with secure_agent/agent.py: nothing sits
 between "the LLM asked for a tool" and "the tool ran".
 """

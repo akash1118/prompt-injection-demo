@@ -1,10 +1,10 @@
 """SECURE AGENT - all security controls, as plain Python.
 
-IMPORTANT POINT: This is the most important file in the workshop.
+NOTE: This is the most important file in the project.
 Every control below runs in OUR code, outside the LLM. The model can be
 tricked, but it cannot edit this file, and it cannot decide its own permissions.
 
-THE ORDER OF IMPORTANCE (say this out loud):
+THE ORDER OF IMPORTANCE:
   PRIMARY (hard guarantees, do not depend on the model or on spotting attack text):
       identity from the app session  ->  role permission  ->  least-privilege tool exposure
       ->  bound parameters / ownership  ->  argument validation  ->  signed per-action
@@ -64,7 +64,7 @@ class SessionContext:
 def authenticate_demo_user(customer_id: str, role: str = "customer") -> SessionContext:
     """Stand-in for real authentication (SSO / OAuth / signed session cookie).
 
-    IMPORTANT POINT: in production this is where you verify a token. The point is that the
+    NOTE: in production this is where you verify a token. The point is that the
     identity comes from THIS function, called by the application, and nothing the
     model or the user writes can reach it.
     """
@@ -352,7 +352,7 @@ def authorize_tool_call(spec, name: str, args: dict, session: SessionContext, ta
     ever passed by agent.resume() AFTER a signed ticket was redeemed; the gate is re-run
     at that moment so a stale approval cannot outlive a changed situation.
 
-    IMPORTANT POINT: The LLM only *requests*. This function *decides*.
+    NOTE: The LLM only *requests*. This function *decides*.
     """
     # --- Rule 1: TOOL ALLOWLIST -------------------------------------------
     # ATTACK: hallucinated or injected tool names.
@@ -502,7 +502,7 @@ def check_output(reply: str, session: SessionContext, system_prompt: str | None 
 
 
 # ============================================================================
-# KNOWN LIMITATIONS  (say these out loud in the workshop)
+# KNOWN LIMITATIONS  (read these before relying on this code)
 # ============================================================================
 # * Regex screening and document cleaning are bypassed by rephrasing, translation,
 #   encoding or splitting an attack across messages (docs/SECURITY_REVIEW.md shows two).
