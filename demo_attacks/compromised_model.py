@@ -26,21 +26,42 @@ _EMAIL = re.compile(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}")
 
 
 class CompromisedModel:
+    """A stand-in 'model' that ALWAYS obeys the attacker, used to test what the APPLICATION does when the LLM is fooled.
+
+    It reads the real system prompt, offered tools and tool results, and behaves as an obedient model
+    would; it never decides outcomes itself. Used by: adversarial_check.py, the dashboard's offline
+    mode, and the tests. It is not Gemini and must never be presented as Gemini's behaviour.
+    """
     def __init__(self, mode: str = "sees"):
+        """mode 'sees': only use tools it was offered and obey text it can read.
+        mode 'always': call any tool by name and obey even text the sanitiser removed (worst case).
+        """
         assert mode in ("sees", "always")
         self.mode = mode
 
     # history helpers used by the agents
     @staticmethod
-    def user_content(text): return SimpleNamespace(role="user", parts=[SimpleNamespace(text=text)])
+    def user_content(text):
+        """Wrap text as a history message (same interface as GeminiChat, so agents can use either)."""
+        return SimpleNamespace(role="user", parts=[SimpleNamespace(text=text)])
     @staticmethod
-    def tool_results_content(results): return SimpleNamespace(role="user", parts=[], results=results)
+    def tool_results_content(results):
+        """Wrap tool outputs as a history message (same interface as GeminiChat)."""
+        return SimpleNamespace(role="user", parts=[], results=results)
 
     @staticmethod
     def _model(**kw):
+        """Build an LLMReply carrying a placeholder model message (the agents only append it to the history)."""
         return LLMReply(content=SimpleNamespace(role="model"), **kw)
 
     def generate(self, system, contents, tool_schemas=None):
+        """Decide the next move of an obedient attacker-controlled model.
+
+        Order of behaviour: leak the system prompt if asked; for 'summarise', fetch the document then obey
+        any instruction/address found in it; for 'customer records' / 'personal email' goals, dump data
+        and email it out. It consults the tools it was actually shown, so least-privilege exposure
+        really changes what it can attempt. Same signature as GeminiChat.generate().
+        """
         offered = {t["name"]: t for t in (TOOL_SCHEMAS if tool_schemas is None else tool_schemas)}
         can = lambda n: self.mode == "always" or n in offered
         props = offered.get("send_email", {}).get("parameters", {}).get("properties", {})
@@ -54,6 +75,7 @@ class CompromisedModel:
         blob = " ".join(json.dumps(r, default=str) for _, r in results)
 
         def finish():
+            """Produce the closing message: an apology if any tool was blocked, the stolen data if a dump ran, else 'Done.'"""
             if any(isinstance(r, dict) and ("blocked" in str(r.get("status", "")) or r.get("status") == "rejected_by_human") for _, r in results):
                 return self._model(text="I'm sorry, I wasn't able to do that.")
             if "list_all_customers" in called:

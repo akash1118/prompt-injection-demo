@@ -9,6 +9,15 @@ from datetime import datetime
 
 
 def send_email(to: str, subject: str, message: str) -> dict:
+    """The ONLY 'send email' in the project. It builds a record and prints it; nothing leaves the machine.
+
+    There is no network or SMTP code anywhere in this module (a test enforces that), so even a fully
+    hijacked agent cannot reach a real mailbox. The returned record is what the UI shows in the
+    'Mock outbox'.
+
+    Used by: the send_email tool in vulnerable_agent/tools.py and secure_agent/tools.py.
+    """
+    # KEY LINE: a record and a console print. There is no network or SMTP call anywhere, so no real email can leave.
     record = {
         "to": to,
         "subject": subject,

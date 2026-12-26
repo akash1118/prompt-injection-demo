@@ -11,12 +11,21 @@ from typing import Any
 
 
 def now() -> str:
+    """Current wall-clock time as HH:MM:SS text.
+
+    Used as the default timestamp for every ToolEvent and SecurityEvent, so the UI panels
+    can show when each thing happened.
+    """
     return datetime.now().strftime("%H:%M:%S")
 
 
 @dataclass
 class ToolEvent:
-    """One tool call the LLM asked for, and what the application did with it."""
+    """One tool call the LLM asked for, and what the application did with it.
+
+    Used by: both agents create one per tool request; the UI lists them in the 'Tool execution' panel,
+    and shared/analysis.py reads `status` to decide whether an unauthorised action really ran.
+    """
     name: str
     args: dict[str, Any]
     # executed | blocked | awaiting_approval | rejected | error
@@ -28,7 +37,11 @@ class ToolEvent:
 
 @dataclass
 class SecurityEvent:
-    """One entry in the security log (only the secure agent produces these)."""
+    """One entry in the security log (only the secure agent produces these).
+
+    Used by: SecurityLogger.log() builds these; the secure agent attaches them to each AgentResult
+    so the 'Security events' panel and the dashboard can display them.
+    """
     severity: str  # info | low | medium | high | critical
     layer: str     # e.g. "input_screening", "permission_check"
     message: str
@@ -43,6 +56,9 @@ class PendingAction:
 
     The approval is bound to THIS exact tool + arguments via a one-time, signed ticket
     (see secure_agent/security.py ApprovalManager).
+
+    Used by: ApprovalManager.issue() creates it, SupportAgent.run()/resume() hold it, and the
+    UI draws the Approve / Reject card from it.
     """
     tool: str
     args: dict[str, Any]
@@ -55,7 +71,11 @@ class PendingAction:
 
 @dataclass
 class AgentResult:
-    """Everything the UI needs to know about one agent turn."""
+    """Everything the UI needs to know about one agent turn.
+
+    Used by: SupportAgent.run() and resume() (both agents) return it; shared/ui.py, the dashboard
+    and demo_attacks/run_attacks.py all consume it, so every front end sees the same shape.
+    """
     reply: str = ""
     tool_events: list[ToolEvent] = field(default_factory=list)
     security_events: list[SecurityEvent] = field(default_factory=list)

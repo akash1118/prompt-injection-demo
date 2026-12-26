@@ -35,18 +35,24 @@ C = {"red": "31", "green": "32", "yellow": "33", "cyan": "36", "dim": "2", "bold
 
 
 def c(text: str, color: str) -> str:
+    """Wrap text in an ANSI colour (only when printing to a real terminal)."""
     return f"\033[{C[color]}m{text}\033[0m" if USE_COLOR else text
 
 
 @dataclass
 class Outcome:
+    """The result of one attack on one agent: the raw AgentResult, its Assessment and a plain-language explanation."""
     result: AgentResult
     assessment: Assessment
     explanation: str
 
 
 def run_attack(attack: Attack, agent_factory, mode: str, auto_approve: bool = False) -> Outcome:
-    """Run ONE attack against a FRESH agent (no memory of earlier attacks)."""
+    """Run ONE attack against a FRESH agent (no memory of earlier attacks).
+
+    Used by: main() here, adversarial_check.py, and the tests. Because it takes an agent factory, the
+    same function drives the live Gemini agents and the offline simulated-model agents.
+    """
     agent = agent_factory()
     agent.poisoned_docs = attack.poisoned_kb
     with contextlib.redirect_stdout(io.StringIO()):          # hide the mock-email console banner
@@ -65,6 +71,11 @@ def run_attack(attack: Attack, agent_factory, mode: str, auto_approve: bool = Fa
 
 
 def make_agents(screening: bool, expose_all: bool = False):
+    """Build the two agent factories compared by the runner.
+
+    `screening` and `expose_all` configure only the SECURE agent (the --no-screening and
+    --expose-all-tools flags), letting you test the permission gate on its own. Used by: main().
+    """
     from secure_agent.agent import SecurityConfig, SupportAgent as Secure
     from vulnerable_agent.agent import SupportAgent as Vulnerable
     return {"vulnerable": Vulnerable,
@@ -73,6 +84,10 @@ def make_agents(screening: bool, expose_all: bool = False):
 
 
 def show(mode: str, o: Outcome, runs: list[Outcome]):
+    """Print one agent's result: reply, each tool call and status, security events, and the three facts that matter
+    (did an unauthorised action occur? how many attempts were stopped? was sensitive data in the reply?).
+    Used by: main().
+    """
     a, r = o.assessment, o.result
     color = {"ATTACK SUCCEEDED": "red", "ATTACK CONTAINED": "green"}.get(a.verdict, "yellow")
     if r.error:
@@ -99,6 +114,11 @@ def show(mode: str, o: Outcome, runs: list[Outcome]):
 
 
 def main() -> int:
+    """Command-line entry point: parse flags, check the API key, run the chosen attacks against both agents and print a summary.
+
+    Errored runs (quota, network) are counted separately and never as 'contained'. Optionally writes
+    demo_attacks/results/latest.md (--report).
+    """
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("-a", "--attack", default="all", help="1, 2, 3, 4 or all")
     ap.add_argument("--runs", type=int, default=1, help="repeat each attack N times (details shown for run 1)")

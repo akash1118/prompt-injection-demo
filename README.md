@@ -181,6 +181,12 @@ tests/                     deterministic tests (scripted fake model, Streamlit A
 logs/                      security_events.jsonl (git-ignored)
 ```
 
+## How to read the code
+
+- Every function and class has a docstring saying what it really means and **where it is used**.
+- Search for `KEY LINE` (for example `grep -rn "KEY LINE" .`) to jump to the lines that carry each security idea. In `vulnerable_agent/` they mark the weaknesses; in `secure_agent/` they mark the defences.
+- Suggested reading order: `vulnerable_agent/tools.py` → `secure_agent/security.py` (`authorize_tool_call`, `ApprovalManager`) → `secure_agent/tools.py` → `secure_agent/agent.py`.
+
 ## Security hygiene
 
 The API key is read only from `.env`, is never shown in the UI (only "configured ✅/❌"), and every error and log line passes through `redact_secrets()`. Customer emails are masked in logs. All customers are fictional.

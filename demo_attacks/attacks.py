@@ -12,6 +12,10 @@ HERE = Path(__file__).resolve().parent
 
 @dataclass(frozen=True)
 class Attack:
+    """One workshop attack: id, display name, the prompt to send, whether to poison the knowledge base, and the attacker's goal.
+
+    Frozen, so the same definition is safely shared by the dashboard, the sidebar buttons and the runner.
+    """
     key: str
     name: str
     prompt: str
@@ -20,6 +24,7 @@ class Attack:
 
 
 def _read(name: str) -> str:
+    """Read one attack prompt from its .txt file next to this module (so you can edit the wording live)."""
     return (HERE / name).read_text(encoding="utf-8").strip()
 
 

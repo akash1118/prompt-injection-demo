@@ -1,6 +1,6 @@
 # Comparison report: vulnerable vs secure agent
 
-_Generated 2026-12-25 02:18 by `demo_attacks/adversarial_check.py`. Every cell is computed from real agent runs._
+_Generated 2026-12-27 01:44 by `demo_attacks/adversarial_check.py`. Every cell is computed from real agent runs._
 
 ## Method (read this first)
 

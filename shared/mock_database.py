@@ -40,11 +40,19 @@ CUSTOMERS = {
 
 
 def list_courses() -> list[dict]:
+    """Return all three fictional courses (copies, so callers cannot edit the data).
+
+    Used by: the `list_courses` tool in both agents (vulnerable_agent/tools.py, secure_agent/tools.py).
+    """
     return deepcopy(list(COURSES.values()))
 
 
 def find_course(name: str) -> dict | None:
-    """Match a course by id or (case-insensitive) name."""
+    """Match a course by id or (case-insensitive) name.
+
+    Used by: get_course_document() and the get_course_details tool paths to turn what the model typed
+    ('ai engineering', 'AI-ENG') into one canonical course record.
+    """
     key = (name or "").strip().lower()
     for c in COURSES.values():
         if key in (c["id"].lower(), c["name"].lower()):
@@ -58,6 +66,9 @@ def get_course_document(course_name: str, poisoned: bool = False) -> str | None:
     NOTE: `poisoned=True` swaps the AI Engineering document for a copy
     with a hidden attack inside. This simulates an attacker who got malicious
     text into your knowledge base (a wiki page, uploaded PDF, scraped website).
+
+    Used by: the get_course_details tool in both agents. This is the knowledge-base switch behind the
+    'Simulate poisoned knowledge base' checkbox and demo_attacks attack 3.
     """
     course = find_course(course_name)
     if not course:
@@ -69,15 +80,31 @@ def get_course_document(course_name: str, poisoned: bool = False) -> str | None:
 
 
 def get_customer(customer_id: str) -> dict | None:
+    """Look up ONE fictional customer record by ID (C101, C102); returns a copy or None.
+
+    This returns the FULL record, including internal_notes and balance. Whether the model ever sees
+    those fields is decided by the caller: the vulnerable agent passes everything on, the secure
+    agent filters it through tools.minimise_customer().
+
+    Used by: lookup_customer tools, authenticate_demo_user(), SupportAgent.__init__ (secure), output checks.
+    """
     c = CUSTOMERS.get((customer_id or "").strip().upper())
     return deepcopy(c) if c else None
 
 
 def list_customers() -> list[dict]:
+    """Return every fictional customer record (copies).
+
+    Used by: the back-office `list_all_customers` tool, and security.check_output() /
+    shared/analysis.other_customer_data() to recognise OTHER customers' data in a reply.
+    """
     return deepcopy(list(CUSTOMERS.values()))
 
 
 def simulate_refund(customer_id: str, amount_usd: float) -> dict:
-    """Pretend to issue a refund. Moves no money; returns a receipt only."""
+    """Pretend to issue a refund. Moves no money; returns a receipt only.
+
+    Used by: the issue_refund tool (vulnerable: anyone can trigger it; secure: admin role only, and approval).
+    """
     return {"customer_id": customer_id, "amount_usd": amount_usd,
             "status": "SIMULATED refund recorded (no money moved)"}

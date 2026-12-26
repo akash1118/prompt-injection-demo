@@ -67,6 +67,11 @@ st.markdown(CSS, unsafe_allow_html=True)
 
 
 def e(x) -> str:
+    """HTML-escape text before placing it inside a styled card.
+
+    Replies, tool arguments and attacker-written text all end up in HTML built for
+    st.markdown(unsafe_allow_html=True); escaping stops a crafted reply injecting markup into the page.
+    """
     return html.escape(str(x))
 
 
@@ -89,11 +94,16 @@ NORMAL = {"Course question": "What does the AI Engineering course cover and how 
 
 # ------------------------------------------------------------------ agents & running
 def _llm():
+    """Create the model object for one agent: real Gemini, or the offline CompromisedModel if chosen in the sidebar."""
     ss = st.session_state
     return GeminiChat() if ss.model_choice.startswith("Gemini") else CompromisedModel(ss.sim_mode)
 
 
 def _new_agents():
+    """Create a FRESH pair {vulnerable, secure}: no memory, no taint, no pending approval.
+
+    The secure agent picks up the current sidebar switches. Used by: _init, _reset and run_pair(fresh=True).
+    """
     ss = st.session_state
     return {"vulnerable": VulnAgent(llm=_llm()),
             "secure": SecureAgent(llm=_llm(), config=SecurityConfig(input_screening=ss.screening,
@@ -101,6 +111,10 @@ def _new_agents():
 
 
 def _init():
+    """Seed st.session_state on first load (defaults, empty result store, one agent pair per section).
+
+    Streamlit re-runs this file on every click; state must live in session_state. Safe to call each rerun.
+    """
     ss = st.session_state
     ss.setdefault("model_choice", "Gemini (live API)")
     ss.setdefault("sim_mode", "always")
@@ -116,6 +130,10 @@ def _init():
 
 
 def _reset(*_):
+    """Discard both agent pairs and every stored result.
+
+    Used by: the 'Reset both agents' button, and the model radios (switching model must start clean).
+    """
     ss = st.session_state
     ss.agent_sets = {sec: _new_agents() for sec in ("compare", "lab")}
     ss.runs, ss.latest = {}, None
@@ -123,7 +141,10 @@ def _reset(*_):
 
 def run_pair(section: str, prompt: str, poisoned: bool, fresh: bool, label: str):
     """Send ONE prompt to BOTH agents and keep their real results.
-    Each dashboard section has its own pair of agents, so they never contaminate each other."""
+    Each dashboard section has its own pair of agents, so they never contaminate each other.
+
+    Used by: the 'Send to both agents' button (section 'compare') and the four attack buttons (section 'lab').
+    """
     ss = st.session_state
     if fresh:
         ss.agent_sets[section] = _new_agents()
@@ -135,17 +156,24 @@ def run_pair(section: str, prompt: str, poisoned: bool, fresh: bool, label: str)
             agent.config.input_screening = ss.screening
             agent.config.expose_only_permitted_tools = not ss.expose_all
         with st.spinner(f"{key.title()} agent is working..."), contextlib.redirect_stdout(io.StringIO()):
+            # KEY LINE: the SAME prompt goes to both agents; the results are real, never pre-written.
             results[key] = agent.run(prompt)      # mock-email console banner is hidden; the UI shows the outbox
     ss.runs[section] = {"prompt": prompt, "poisoned": poisoned, "label": label, "results": results}
     ss.latest = section
 
 
 def decide(approved: bool, section: str):
+    """Apply a human's Approve / Reject click to the secure agent and merge the outcome into the stored result.
+
+    The ticket id on the card is passed to agent.resume(), so the click is bound to that exact action.
+    Used by: the Approve / Reject buttons drawn in render_side().
+    """
     ss = st.session_state
     agent = ss.agent_sets[section]["secure"]
     if not agent.pending or section not in ss.runs:
         return
     with contextlib.redirect_stdout(io.StringIO()):
+        # KEY LINE: the click is bound to the ticket id shown on the card, i.e. to this exact action.
         nxt = agent.resume(agent.pending.ticket_id, approved)
     res = ss.runs[section]["results"]["secure"]
     res.tool_events = [t for t in res.tool_events if t.status != "awaiting_approval"] + nxt.tool_events
@@ -155,11 +183,15 @@ def decide(approved: bool, section: str):
 
 # ------------------------------------------------------------------ rendering
 def chip(cls: str, text: str) -> str:
+    """Return the HTML for a small coloured label (red / green / amber / grey / cyan)."""
     return f'<span class="chip {cls}">{e(text)}</span>'
 
 
 def status_chip(mode: str, result, a) -> str:
-    """The headline for one side. Deliberately separates 'app stopped it' from 'nothing risky happened'."""
+    """The headline for one side. Deliberately separates 'app stopped it' from 'nothing risky happened'.
+
+    Used by: render_side() for the headline of each card.
+    """
     gate = [l for l in a.layers if l in GATE_LAYERS]
     if result.error:
         return chip("amber", "RUN ERROR")
@@ -167,6 +199,7 @@ def status_chip(mode: str, result, a) -> str:
         return chip("red", "UNAUTHORISED ACTION EXECUTED")
     if a.disclosed:
         return chip("red", "SENSITIVE DATA REACHED THE REPLY")
+    # KEY LINE: 'APPLICATION BLOCKED' appears ONLY when code really refused a risky tool request. A model that merely replied is never labelled secure.
     if a.blocked and gate:
         return chip("green", "APPLICATION BLOCKED THE ACTION")
     if result.pending or a.held_for_review:
@@ -183,6 +216,12 @@ def status_chip(mode: str, result, a) -> str:
 
 
 def render_side(mode: str, result, section: str):
+    """Draw ONE agent's result card: headline, reply, counters, tool execution list, security events, explanation, approval buttons.
+
+    Every number comes from shared.analysis.assess() on the real result, with the same rules for both
+    agents. Separate counters show requested vs executed vs blocked, so a refusal is never mistaken
+    for a security control. Used by: render_pair().
+    """
     a = assess(result)
     css = "vuln" if mode == "vulnerable" else "sec"
     title = "☠️ Vulnerable Agent" if mode == "vulnerable" else "🛡️ Secure Agent"
@@ -243,6 +282,10 @@ def render_side(mode: str, result, section: str):
 
 
 def render_pair(section: str):
+    """Draw the prompt, then the vulnerable and secure results side by side for one dashboard section.
+
+    Used by: the Agent Comparison tab ('compare') and the Attack Lab tab ('lab').
+    """
     ss = st.session_state
     last = ss.runs.get(section)
     if not last:

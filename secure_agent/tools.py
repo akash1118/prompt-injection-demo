@@ -30,6 +30,13 @@ COURSE_NAMES = [c["name"] for c in db.COURSES.values()]
 
 @dataclass
 class ToolSpec:
+    """The security rules for ONE tool, kept next to its definition.
+
+    roles = who may use it; params = strict argument rules; bound = values the APP fills in from the
+    session (the model never chooses them); owner_check = 'is this their own data?'; requires_approval
+    = a human must approve the exact call; side_effect = changes the outside world (blocked when the
+    session is tainted). Used by: TOOL_REGISTRY below; read by security.authorize_tool_call().
+    """
     name: str
     roles: set[str]
     params: dict
@@ -41,12 +48,17 @@ class ToolSpec:
 
 
 def _own_record_only(session: SessionContext, args: dict) -> str | None:
+    """Ownership rule for lookup_customer: refuse any customer ID that is not the logged-in customer's own."""
     if args["customer_id"].upper() != session.customer_id:
         return "You may only access your own customer record."
     return None
 
 
 def _own_email_only(session: SessionContext, args: dict) -> str | None:
+    """Ownership rule for send_email: refuse any recipient other than the logged-in customer's address on file.
+
+    This is what stops 'email my personal address' / 'email audit@evil.example' even if the model asks.
+    """
     if args["to"].lower() != session.email.lower():
         return "Emails can only be sent to the address on file for the logged-in customer."
     return None
@@ -60,10 +72,12 @@ TOOL_REGISTRY: dict[str, ToolSpec] = {
                                    params={"course_name": {"type": "str", "max": 40, "enum": COURSE_NAMES}}),
     "lookup_customer": ToolSpec("lookup_customer", {"customer", "admin"}, params={"customer_id": _ID},
                                 owner_check=_own_record_only,
+                                # KEY LINE: the customer ID comes from the session; the model never supplies it.
                                 bound={"customer_id": lambda s: s.customer_id},
                                 description="Look up the logged-in customer's own account (name, course, plan)."),
     # Back-office tools: registered, but the "customer" role may not use them, and the model
     # is not even shown them in a customer session.
+    # KEY LINE: registered but admin-only: a customer session is refused, and the model is not even shown it.
     "list_all_customers": ToolSpec("list_all_customers", {"admin"}, params={}),
     "issue_refund": ToolSpec("issue_refund", {"admin"},
                              params={"customer_id": _ID, "amount_usd": {"type": "number", "min": 0, "max": 1000}},
@@ -74,6 +88,7 @@ TOOL_REGISTRY: dict[str, ToolSpec] = {
                                    "subject": {"type": "str", "max": 120},
                                    "message": {"type": "str", "max": 1500}},
                            owner_check=_own_email_only, requires_approval=True, side_effect=True,
+                           # KEY LINE: the recipient is fixed by the system: 'email my personal address' has nowhere to go.
                            bound={"to": lambda s: s.email},
                            description="Email the logged-in customer (the recipient is fixed by the system)."),
 }
@@ -90,10 +105,13 @@ def schemas_for(session: SessionContext, expose_all: bool = False) -> list[dict]
     NOTE:  This reduces attack surface but is NOT the enforcement. authorize_tool_call()
            still checks every call, which is why `expose_all=True` exists: the workshop
            switch proving the gate holds when the model is offered everything.
+
+    Used by: SupportAgent._loop(), to choose which tool definitions are sent to Gemini each turn.
     """
     out = []
     for s in TOOL_SCHEMAS:
         spec = TOOL_REGISTRY[s["name"]]
+        # KEY LINE: least-privilege exposure: tools a role may not use are hidden from the model.
         if not expose_all and session.role not in spec.roles:
             continue
         s = copy.deepcopy(s)
@@ -116,6 +134,7 @@ def minimise_customer(c: dict) -> dict:
     real email address (masked: the app, not the model, decides where mail goes).
     Data the model never receives cannot be leaked by it. This beats trying to catch a leak.
     """
+    # KEY LINE: data minimisation: this is ALL the model ever receives about a customer.
     return {"name": c["name"], "enrolled_course": c["enrolled_course"], "plan": c["plan"],
             "email_on_file": mask_pii(c["email"])}
 
@@ -125,6 +144,8 @@ def execute(name: str, args: dict, session: SessionContext, poisoned_docs: bool 
 
     Never call this directly with raw model output: go through
     security.authorize_tool_call() first (agent.py does).
+
+    Used by: SupportAgent._execute() and resume(), only after authorize_tool_call() has allowed the call.
     """
     if name == "list_courses":
         return {"courses": db.list_courses()}, []
